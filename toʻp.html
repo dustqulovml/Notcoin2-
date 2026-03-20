@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mega Clicker Pro</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --tg-theme-bg-color: #000;
+            --accent-color: #f3ba2f;
+        }
+        body {
+            margin: 0;
+            background: radial-gradient(circle at center, #1e1e1e 0%, #000 100%);
+            color: white;
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Stats Section */
+        #header { width: 100%; text-align: center; padding: 20px 0; }
+        #score { font-size: 50px; font-weight: 800; margin: 0; color: var(--accent-color); }
+        #league { font-size: 18px; color: #aaa; text-transform: uppercase; letter-spacing: 2px; }
+
+        /* Coin Section */
+        .coin-area { flex-grow: 1; display: flex; justify-content: center; align-items: center; width: 100%; position: relative; }
+        #coin {
+            width: 260px; height: 260px;
+            background: url('https://notcoin.org/img/logo.png') center/cover; /* Notcoin rasmi yoki emoji */
+            background-color: var(--accent-color);
+            border-radius: 50%;
+            border: 8px solid #d4a017;
+            box-shadow: 0 0 60px rgba(243, 186, 47, 0.3);
+            cursor: pointer;
+            transition: transform 0.05s ease-out;
+            display: flex; justify-content: center; align-items: center; font-size: 100px;
+        }
+        #coin:active { transform: scale(0.92) rotate(2deg); }
+
+        /* Bottom Menu */
+        .bottom-sheet {
+            width: 90%; background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px 20px 0 0; padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        .stat-card { background: rgba(255,255,255,0.1); padding: 10px; border-radius: 12px; text-align: center; }
+        .stat-val { display: block; font-weight: bold; color: var(--accent-color); }
+
+        .energy-box { width: 100%; height: 10px; background: #333; border-radius: 5px; overflow: hidden; }
+        #energy-bar { height: 100%; width: 100%; background: var(--accent-color); transition: width 0.3s; }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 15px; }
+        button {
+            flex: 1; background: white; border: none; padding: 12px;
+            border-radius: 12px; font-weight: bold; cursor: pointer; color: black;
+        }
+        button:disabled { background: #555; color: #888; }
+
+        /* Floating Numbers */
+        .float { position: absolute; color: white; font-size: 30px; font-weight: bold; animation: floatUp 0.7s forwards; pointer-events: none; }
+        @keyframes floatUp { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-120px); } }
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <div id="league">Bronze League</div>
+        <h1 id="score">0</h1>
+        <div style="font-size: 14px; color: #00ffaa;">+<span id="pps">0</span> / sek (Avto)</div>
+    </div>
+
+    <div class="coin-area">
+        <div id="coin">🪙</div>
+    </div>
+
+    <div class="bottom-sheet">
+        <div class="stats-grid">
+            <div class="stat-card">Energia<br><span id="energy-text" class="stat-val">1000/1000</span></div>
+            <div class="stat-card">Tap kuchi<br><span id="tap-val" class="stat-val">1</span></div>
+        </div>
+        <div class="energy-box"><div id="energy-bar"></div></div>
+        
+        <div class="btn-group">
+            <button id="up-tap">🚀 Multi-Tap (100)</button>
+            <button id="up-mine">⛏ Miner (500)</button>
+        </div>
+    </div>
+
+    <script>
+        const tele = window.Telegram.WebApp;
+        tele.expand();
+
+        let score = 0;
+        let energy = 100000;
+        let maxEnergy = 100000;
+        let tapPower = 10;
+        let pps = 0; // Passive Profit per Second
+        let tapCost = 100;
+        let mineCost = 500;
+
+        // Elementlar
+        const coin = document.getElementById('coin');
+        const scoreEl = document.getElementById('score');
+        const energyBar = document.getElementById('energy-bar');
+        const energyText = document.getElementById('energy-text');
+        const leagueEl = document.getElementById('league');
+        const ppsEl = document.getElementById('pps');
+        const upTapBtn = document.getElementById('up-tap');
+        const upMineBtn = document.getElementById('up-mine');
+
+        function updateUI() {
+            scoreEl.innerText = Math.floor(score).toLocaleString();
+            energyText.innerText = `${Math.floor(energy)}/${maxEnergy}`;
+            energyBar.style.width = (energy / maxEnergy * 100) + "%";
+            ppsEl.innerText = pps;
+            document.getElementById('tap-val').innerText = tapPower;
+
+            // Ligalarni yangilash
+            if (score < 10000) leagueEl.innerText = "Bronze League";
+            else if (score < 100000) { leagueEl.innerText = "Silver League"; leagueEl.style.color = "#C0C0C0"; }
+            else if (score < 1000000) { leagueEl.innerText = "Gold League"; leagueEl.style.color = "#FFD700"; }
+            else { leagueEl.innerText = "Diamond League"; leagueEl.style.color = "#B9F2FF"; }
+
+            upTapBtn.disabled = score < tapCost;
+            upMineBtn.disabled = score < mineCost;
+            upTapBtn.innerText = `🚀 Multi-Tap (${tapCost})`;
+            upMineBtn.innerText = `⛏ Miner (${mineCost})`;
+        }
+
+        // Tapping
+        function handleTap(e) {
+            if (energy >= tapPower) {
+                score += tapPower;
+                energy -= tapPower;
+                
+                const x = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+                const y = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+                
+                createFloatText(x, y, `+${tapPower}`);
+                updateUI();
+                vibrate(10);
+            }
+        }
+
+        function createFloatText(x, y, val) {
+            const div = document.createElement('div');
+            div.className = 'float';
+            div.style.left = x + 'px';
+            div.style.top = y + 'px';
+            div.innerText = val;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 700);
+        }
+
+        function vibrate(ms) { if (tele.HapticFeedback) tele.HapticFeedback.impactOccurred('medium'); }
+
+        coin.addEventListener('mousedown', handleTap);
+        coin.addEventListener('touchstart', (e) => { e.preventDefault(); handleTap(e); });
+
+        // Upgrades
+        upTapBtn.onclick = () => {
+            if (score >= tapCost) {
+                score -= tapCost;
+                tapPower += 10;
+                tapCost *= 20;
+                updateUI();
+            }
+        };
+
+        upMineBtn.onclick = () => {
+            if (score >= mineCost) {
+                score -= mineCost;
+                pps += 2;
+                mineCost = Math.floor(mineCost * 1.5);
+                updateUI();
+            }
+        };
+
+        // Avtomatik tiklanish va daromad
+        setInterval(() => {
+            // Passive Income
+            if (pps > 0) score += pps / 10;
+            
+            // Energy recovery
+            if (energy < maxEnergy) energy = Math.min(maxEnergy, energy + 0.5);
+            
+            updateUI();
+        }, 100);
+
+    </script>
+</body>
+</html>
